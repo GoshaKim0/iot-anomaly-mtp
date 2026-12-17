@@ -1,0 +1,6 @@
+{
+  "test": "simulator set to 200 items/s for 90 s; scored readings counted in stream.db over 60.2 s",
+  "end_to_end_scored_per_s": 199.4,
+  "backlog_at_end_items": 125,
+  "note": "200/s is the simulator's set rate, so the pipeline kept up with everything sent; backlog under one second"
+}

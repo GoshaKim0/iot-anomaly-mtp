@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: IoT anomaly model service
+  version: "1.0"
+  description: Scores sensor readings of produced items. The model version is read from the registry and reloaded without a restart.
+servers:
+  - url: http://localhost:8000
+components:
+  securitySchemes:
+    apiKey: {type: apiKey, in: header, name: X-API-Key}
+  schemas:
+    Reading:
+      type: object
+      required: [item_id, machine_id, timestamp, temperature, humidity, sound]
+      properties:
+        item_id: {type: string, example: M1-00000042}
+        machine_id: {type: string, example: M1}
+        timestamp: {type: string, format: date-time, example: "2026-12-17T08:00:00Z"}
+        temperature: {type: number, description: "°C, allowed range -20..150", example: 72.5}
+        humidity: {type: number, description: "% relative humidity, 0..100", example: 45.0}
+        sound: {type: number, description: "dB, 20..140", example: 77.0}
+    Prediction:
+      type: object
+      properties:
+        item_id: {type: string}
+        machine_id: {type: string}
+        anomaly_score: {type: number, description: "0..1, 0.5 = decision threshold"}
+        is_anomaly: {type: boolean}
+        raw_score: {type: number, description: Robust Mahalanobis distance}
+        main_driver: {type: string, enum: [temperature, humidity, sound]}
+        driver_z: {type: number, description: Standard deviations of the main sensor from normal}
+security:
+  - apiKey: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Liveness and loaded model version
+      responses:
+        "200": {description: "ok, e.g. {status: ok, model_version: v1}"}
+        "503": {description: no model promoted yet}
+  /v1/model:
+    get:
+      summary: Metadata of the active model (detector, threshold, training data, reference bins)
+      responses:
+        "200": {description: model metadata}
+        "401": {description: missing or wrong API key}
+  /v1/predict:
+    post:
+      summary: Score one reading or a batch of up to 1000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/Reading"
+                - type: object
+                  properties:
+                    readings: {type: array, maxItems: 1000, items: {$ref: "#/components/schemas/Reading"}}
+      responses:
+        "200":
+          description: Single reading -> one prediction plus model_version; batch -> {model_version, predictions[]}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Prediction"
+                  - type: object
+                    properties:
+                      model_version: {type: string}
+                      predictions: {type: array, items: {$ref: "#/components/schemas/Prediction"}}
+        "400": {description: body is not JSON or has no readings}
+        "401": {description: missing or wrong API key}
+        "413": {description: batch larger than 1000}
+        "422": {description: a reading failed validation; details list the index and reason}
+  /metrics:
+    get:
+      security: []
+      summary: Prometheus metrics (requests by status, readings scored, anomalies by sensor, latency, model version)
+      responses:
+        "200": {description: text exposition format}

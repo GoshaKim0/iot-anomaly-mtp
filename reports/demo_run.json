@@ -1,0 +1,32 @@
+{
+  "baseline_v1": {
+    "items": 1029,
+    "false_alarms_per_1000": 0.0,
+    "faulty_items": 11,
+    "recall": 0.909
+  },
+  "drift_v1": {
+    "items": 1812,
+    "false_alarms_per_1000": 70.1,
+    "faulty_items": 14,
+    "recall": 1.0
+  },
+  "after_retrain_v2": {
+    "items": 2510,
+    "false_alarms_per_1000": 3.2,
+    "faulty_items": 29,
+    "recall": 0.966
+  },
+  "seconds_from_drift_to_psi_alert": 38.7,
+  "psi_at_alert": {
+    "temperature": 0.339,
+    "humidity": 0.391
+  },
+  "seconds_from_promote_to_first_v2_score": 1.1,
+  "messages_checked": 7865,
+  "messages_lost": 0,
+  "quality_issues": {
+    "invalid_message": 1,
+    "stuck_sensor": 126
+  }
+}

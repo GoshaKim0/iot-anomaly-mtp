@@ -1,0 +1,151 @@
+{
+  "data": {
+    "train": {
+      "rows": 129599,
+      "anomaly_share": 0.0102,
+      "per_feature": {
+        "temperature": {
+          "mean": 62.1,
+          "std": 2.77,
+          "min": 53.32,
+          "max": 78.94
+        },
+        "humidity": {
+          "mean": 45.03,
+          "std": 2.73,
+          "min": 34.09,
+          "max": 69.9
+        },
+        "sound": {
+          "mean": 77.02,
+          "std": 2.59,
+          "min": 66.48,
+          "max": 95.49
+        }
+      },
+      "per_type": {
+        "normal": 128281,
+        "bearing_noise": 348,
+        "overheating": 344,
+        "decoupled": 315,
+        "humidity_ingress": 311
+      }
+    },
+    "validation": {
+      "rows": 25920,
+      "anomaly_share": 0.01,
+      "per_feature": {
+        "temperature": {
+          "mean": 62.05,
+          "std": 2.73,
+          "min": 52.79,
+          "max": 76.23
+        },
+        "humidity": {
+          "mean": 45.03,
+          "std": 2.72,
+          "min": 35.86,
+          "max": 70.36
+        },
+        "sound": {
+          "mean": 76.98,
+          "std": 2.57,
+          "min": 68.34,
+          "max": 93.15
+        }
+      },
+      "per_type": {
+        "normal": 25660,
+        "bearing_noise": 69,
+        "decoupled": 68,
+        "humidity_ingress": 66,
+        "overheating": 57
+      }
+    },
+    "test": {
+      "rows": 25921,
+      "anomaly_share": 0.0094,
+      "per_feature": {
+        "temperature": {
+          "mean": 62.04,
+          "std": 2.79,
+          "min": 53.33,
+          "max": 77.93
+        },
+        "humidity": {
+          "mean": 45.03,
+          "std": 2.73,
+          "min": 35.67,
+          "max": 68.45
+        },
+        "sound": {
+          "mean": 76.96,
+          "std": 2.57,
+          "min": 67.59,
+          "max": 93.45
+        }
+      },
+      "per_type": {
+        "normal": 25678,
+        "overheating": 71,
+        "decoupled": 60,
+        "bearing_noise": 57,
+        "humidity_ingress": 55
+      }
+    }
+  },
+  "comparison": [
+    {
+      "detector": "zscore",
+      "val_roc_auc": 0.9712,
+      "val_average_precision": 0.7628
+    },
+    {
+      "detector": "mahalanobis",
+      "val_roc_auc": 0.9973,
+      "val_average_precision": 0.9381
+    },
+    {
+      "detector": "isolation_forest",
+      "val_roc_auc": 0.9814,
+      "val_average_precision": 0.4354
+    }
+  ],
+  "selected": "mahalanobis",
+  "threshold_raw": 3.8902,
+  "validation": {
+    "n": 25920,
+    "n_anomalies": 260,
+    "tp": 229,
+    "fp": 12,
+    "fn": 31,
+    "tn": 25648,
+    "precision": 0.95,
+    "recall": 0.881,
+    "f1": 0.914,
+    "false_alarms_per_1000": 0.47,
+    "roc_auc": 0.9973,
+    "average_precision": 0.9381
+  },
+  "test": {
+    "n": 25921,
+    "n_anomalies": 243,
+    "tp": 211,
+    "fp": 23,
+    "fn": 32,
+    "tn": 25655,
+    "precision": 0.902,
+    "recall": 0.868,
+    "f1": 0.885,
+    "false_alarms_per_1000": 0.9,
+    "roc_auc": 0.997,
+    "average_precision": 0.9391,
+    "recall_by_type": {
+      "overheating": 0.746,
+      "bearing_noise": 0.965,
+      "humidity_ingress": 1.0,
+      "decoupled": 0.8
+    }
+  },
+  "registered_version": "v1"
+}

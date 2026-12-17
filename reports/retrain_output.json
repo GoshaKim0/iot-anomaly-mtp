@@ -1,0 +1,15 @@
+{
+  "candidate": "v2",
+  "parent": "v1",
+  "window": 1800,
+  "alarm_rate_on_window": {
+    "parent": 0.0783,
+    "candidate": 0.0094
+  },
+  "train_means": {
+    "temperature": 65.67,
+    "humidity": 40.29,
+    "sound": 77.05
+  },
+  "promoted": true
+}

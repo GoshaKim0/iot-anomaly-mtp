@@ -1,0 +1,87 @@
+# Anomaly detection for an IoT production line — local production-like setup.
+#   docker compose up --build                      # start everything
+#   docker compose --profile monitoring up --build # ... plus Prometheus on :9090
+# Dashboard: http://localhost:8050   API: http://localhost:8000   Broker: localhost:1883
+
+x-app: &app
+  build: .
+  image: iot-anomaly-mtp:latest
+  environment: &env
+    MODEL_REGISTRY: /app/models
+    DB_PATH: /app/data/stream.db
+    CONTROL_FILE: /app/data/control.json
+    MQTT_HOST: broker
+    API_URL: http://model-api:8000
+    API_KEY: ${API_KEY:-change-me}
+  volumes:
+    - models:/app/models
+    - data:/app/data
+
+services:
+  broker:                       # ingestion: MQTT publish/subscribe
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - broker-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "3"]
+      interval: 5s
+      retries: 10
+
+  trainer:                      # one-off: trains and registers v1 if no model exists yet
+    <<: *app
+    command: >
+      sh -c "test -f /app/models/CURRENT && echo 'model registry ready' ||
+             python -m iot_anomaly.model.train --out /app/models/_reports"
+    restart: "no"
+
+  model-api:                    # model as a service (REST); scale with --scale model-api=3
+    <<: *app
+    command: gunicorn -w 1 --threads 4 -b 0.0.0.0:8000 iot_anomaly.api.app:app
+    ports: ["8000:8000"]
+    depends_on:
+      trainer: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  stream-processor:             # validation, quality guards, micro-batching, storage, drift checks
+    <<: *app
+    command: python -m iot_anomaly.processor.main
+    depends_on:
+      broker: { condition: service_healthy }
+      model-api: { condition: service_healthy }
+    restart: unless-stopped
+
+  simulator:                    # factory sensors (synthetic, 5 items/s by default)
+    <<: *app
+    command: python -m iot_anomaly.simulator.main
+    environment:
+      <<: *env
+      RATE: ${RATE:-5}
+    depends_on:
+      broker: { condition: service_healthy }
+      stream-processor: { condition: service_started }
+    restart: unless-stopped
+
+  dashboard:                    # decision support for the factory managers
+    <<: *app
+    command: gunicorn -w 1 --threads 4 -b 0.0.0.0:8050 iot_anomaly.dashboard.app:app
+    ports: ["8050:8050"]
+    depends_on: [stream-processor]
+    restart: unless-stopped
+
+  prometheus:                   # optional: technical monitoring
+    image: prom/prometheus:v2.53.0
+    profiles: ["monitoring"]
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  models:
+  data:
+  broker-data:

@@ -1,0 +1,11 @@
+{
+  "single_request_ms": {
+    "p50": 1.4,
+    "p95": 1.78,
+    "p99": 2.9,
+    "n": 1000
+  },
+  "single_request_throughput_per_s": 694.3,
+  "batch100_throughput_readings_per_s": 30034.0,
+  "setup": "one model-api container (gunicorn, 1 worker, 4 threads), client on the same host"
+}

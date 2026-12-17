@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line 1 · Anomaly monitor</title>
+<script src="/static/chart.umd.js"></script><!-- Chart.js 4.4.1 (MIT licence), vendored so the dashboard works offline -->
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --red:#ef4444; --green:#22c55e; --amber:#f59e0b; --blue:#60a5fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; border-bottom:1px solid #334155; }
+  header h1 { font-size:20px; margin:0; font-weight:600; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; background:var(--muted); }
+  .dot.on { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .kpis { display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; padding:14px 22px 0; }
+  .kpi { background:var(--panel); border-radius:10px; padding:12px 14px; }
+  .kpi .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .kpi .value { font-size:26px; font-weight:600; margin-top:4px; }
+  .kpi .note { color:var(--muted); font-size:12px; margin-top:2px; }
+  .main { display:grid; grid-template-columns: 2.2fr 1fr; gap:12px; padding:12px 22px 22px; }
+  .charts { display:grid; grid-template-rows:repeat(4, 150px); gap:10px; }
+  .panel { background:var(--panel); border-radius:10px; padding:10px 12px; }
+  .panel h2 { font-size:13px; color:var(--muted); margin:0 0 6px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .feed { list-style:none; margin:0; padding:0; font-size:13px; }
+  .feed li { padding:7px 0; border-bottom:1px solid #334155; }
+  .feed .score { color:var(--red); font-weight:600; }
+  .pill { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .stable { background:#14532d; color:#bbf7d0; } .watch { background:#78350f; color:#fde68a; } .drift { background:#7f1d1d; color:#fecaca; }
+  .psi { display:flex; gap:10px; font-size:13px; margin-top:6px; color:var(--muted); }
+  canvas { width:100% !important; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Production line 1 · Anomaly monitor</h1>
+  <div class="sub">temperature · humidity · sound per produced item — anomalies in red</div></div>
+  <div class="sub"><span id="alive" class="dot"></span><span id="aliveText">stream</span></div>
+</header>
+<section class="kpis">
+  <div class="kpi"><div class="label">Items scored</div><div class="value" id="items">0</div><div class="note" id="rate">&nbsp;</div></div>
+  <div class="kpi"><div class="label">Anomaly alerts</div><div class="value" id="alerts" style="color:var(--red)">0</div><div class="note" id="alertShare">&nbsp;</div></div>
+  <div class="kpi"><div class="label">Model version</div><div class="value" id="version">–</div><div class="note">robust Mahalanobis</div></div>
+  <div class="kpi"><div class="label">Input drift (PSI)</div><div class="value"><span id="driftPill" class="pill stable">–</span></div>
+       <div class="psi"><span>T <b id="psiT">–</b></span><span>H <b id="psiH">–</b></span><span>S <b id="psiS">–</b></span></div></div>
+  <div class="kpi"><div class="label">Data-quality issues</div><div class="value" id="qual">0</div><div class="note" id="qualLast">&nbsp;</div></div>
+</section>
+<section class="main">
+  <div class="charts">
+    <div class="panel"><canvas id="cT"></canvas></div>
+    <div class="panel"><canvas id="cH"></canvas></div>
+    <div class="panel"><canvas id="cS"></canvas></div>
+    <div class="panel"><canvas id="cA"></canvas></div>
+  </div>
+  <div>
+    <div class="panel" style="margin-bottom:12px"><h2>Alert feed</h2><ul class="feed" id="feed"></ul></div>
+    <div class="panel"><h2>Live check vs. simulator truth (demo only)</h2>
+      <div style="font-size:14px; line-height:1.7">precision <b id="lp">–</b> · recall <b id="lr">–</b><br>false alarms per 1,000 items <b id="lf">–</b></div></div>
+  </div>
+</section>
+<script>
+const grid = { color: "#334155" }, tick = { color: "#94a3b8", font: { size: 11 } };
+function mk(id, label, unit, threshold) {
+  const ds = [{ label, data: [], borderColor: "#60a5fa", borderWidth: 1.5, tension: .2,
+    pointRadius: c => (c.raw && c.raw.a) ? 5 : 0, pointBackgroundColor: "#ef4444", pointBorderColor: "#ef4444" }];
+  if (threshold !== undefined) ds.push({ label: "threshold", data: [], borderColor: "#ef4444", borderDash: [5,4], borderWidth: 1, pointRadius: 0 });
+  return new Chart(document.getElementById(id), { type: "line", data: { labels: [], datasets: ds },
+    options: { animation: false, maintainAspectRatio: false, parsing: { xAxisKey: "x", yAxisKey: "y" },
+      plugins: { legend: { display: false }, title: { display: true, text: label + " (" + unit + ")", color: "#e2e8f0", align: "start", font: { size: 12 } } },
+      scales: { x: { display: false }, y: { grid, ticks: tick } } } });
+}
+const charts = { temperature: mk("cT", "Temperature", "°C"), humidity: mk("cH", "Humidity", "%RH"),
+                 sound: mk("cS", "Sound", "dB(A)"), anomaly_score: mk("cA", "Anomaly score", "0–1", 0.5) };
+let lastItems = null, lastT = Date.now();
+async function refresh() {
+  try {
+    const rows = await (await fetch("/api/recent?limit=240")).json();
+    for (const [k, ch] of Object.entries(charts)) {
+      ch.data.datasets[0].data = rows.map((r, i) => ({ x: i, y: r[k], a: r.is_anomaly }));
+      if (ch.data.datasets[1]) ch.data.datasets[1].data = rows.map((r, i) => ({ x: i, y: 0.5 }));
+      ch.data.labels = rows.map((r, i) => i);
+      ch.update();
+    }
+    const s = await (await fetch("/api/summary")).json();
+    document.getElementById("items").textContent = s.totals.items.toLocaleString("en");
+    document.getElementById("alerts").textContent = s.totals.alerts.toLocaleString("en");
+    document.getElementById("alertShare").textContent = s.totals.items ? (100 * s.totals.alerts / s.totals.items).toFixed(2) + " % of items" : "";
+    const now = Date.now();
+    if (lastItems !== null) document.getElementById("rate").textContent = ((s.totals.items - lastItems) / ((now - lastT) / 1000)).toFixed(1) + " items/s";
+    lastItems = s.totals.items; lastT = now;
+    document.getElementById("version").textContent = s.model_version || "–";
+    if (s.drift) {
+      const p = document.getElementById("driftPill"); p.textContent = s.drift.status; p.className = "pill " + s.drift.status;
+      document.getElementById("psiT").textContent = s.drift.psi_temperature.toFixed(2);
+      document.getElementById("psiH").textContent = s.drift.psi_humidity.toFixed(2);
+      document.getElementById("psiS").textContent = s.drift.psi_sound.toFixed(2);
+    }
+    document.getElementById("qual").textContent = s.quality_count;
+    document.getElementById("qualLast").textContent = s.quality.length ? s.quality[0].machine_id + ": " + s.quality[0].detail : "";
+    document.getElementById("feed").innerHTML = s.alerts.map(a =>
+      `<li><span class="score">${a.anomaly_score.toFixed(2)}</span> · ${a.machine_id} · ${a.item_id.split("-")[1]}<br>` +
+      `<span style="color:#94a3b8">main driver: ${a.main_driver} ${a.driver_z > 0 ? "+" : ""}${a.driver_z} sd · ${a.model_version} · ${a.ts.slice(11,19)}</span></li>`).join("");
+    const le = s.live_eval;
+    document.getElementById("lp").textContent = le.precision ?? "–";
+    document.getElementById("lr").textContent = le.recall ?? "–";
+    document.getElementById("lf").textContent = le.false_alarms_per_1000 ?? "–";
+    document.getElementById("alive").className = "dot" + (s.processor_alive ? " on" : "");
+    document.getElementById("aliveText").textContent = s.processor_alive ? "stream live" : "stream stopped";
+  } catch (e) { console.log(e); }
+}
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

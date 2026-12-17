@@ -1,0 +1,4 @@
+detector,val_roc_auc,val_average_precision
+zscore,0.9712,0.7628
+mahalanobis,0.9973,0.9381
+isolation_forest,0.9814,0.4354
